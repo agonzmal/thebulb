@@ -1,0 +1,60 @@
+<main class="room" [class.room--lit]="isOn()">
+  <div class="room__light-cone" aria-hidden="true"></div>
+  <div class="room__glow" aria-hidden="true"></div>
+
+  <section class="lamp" aria-label="Interruptor de bombilla">
+    <div class="lamp__cable" aria-hidden="true"></div>
+
+    <div class="bulb" [class.bulb--on]="isOn()" aria-hidden="true">
+      <div class="bulb__base">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="bulb__neck"></div>
+      <div class="bulb__glass">
+        <span class="bulb__filament"></span>
+      </div>
+    </div>
+
+    <div #pullSwitch class="pull-switch" [class.pull-switch--dragging]="isDragging">
+      <span class="pull-switch__ceiling-mount" aria-hidden="true"></span>
+
+      <svg
+        class="pull-switch__rope"
+        viewBox="0 0 600 500"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path [attr.d]="ropePath()"></path>
+      </svg>
+
+      <div
+        class="pull-switch__handle-position"
+        [style.--handle-x]="handleX() + 'px'"
+        [style.--handle-y]="handleY() + 'px'"
+      >
+        <button
+          class="pull-switch__handle"
+          type="button"
+          [attr.aria-pressed]="isOn()"
+          [attr.aria-label]="isOn() ? 'Apagar la bombilla' : 'Encender la bombilla'"
+          (pointerdown)="onPointerDown($event)"
+          (pointermove)="onPointerMove($event)"
+          (pointerup)="onPointerUp($event)"
+          (pointercancel)="onPointerUp($event)"
+          (keydown)="onKeyboardToggle($event)"
+        >
+          <span class="sr-only">Tira, empuja o balancea la cuerda</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="hint" [class.hint--lit]="isOn()">
+    <span class="hint__arrow" aria-hidden="true">↓</span>
+    <p>{{ isOn() ? 'Tira otra vez para apagar' : 'Tira de la cuerda para encender' }}</p>
+  </div>
+
+  <div class="floor-shadow" aria-hidden="true"></div>
+</main>
