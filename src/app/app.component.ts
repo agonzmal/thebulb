@@ -4,8 +4,10 @@ import {
   ElementRef,
   OnDestroy,
   ViewChild,
+  inject,
   signal
 } from '@angular/core';
+import { GameStateService } from './game/game-state.service';
 
 interface RopePoint {
   x: number;
@@ -22,10 +24,11 @@ interface RopePoint {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AppComponent implements OnDestroy {
+  protected readonly game = inject(GameStateService);
   @ViewChild('pullSwitch', { read: ElementRef })
   private pullSwitch?: ElementRef<HTMLElement>;
 
-  readonly isOn = signal(false);
+  readonly isOn = this.game.lightOn;
   readonly ropePath = signal('');
   readonly handleX = signal(0);
   readonly handleY = signal(344);
@@ -503,7 +506,14 @@ export class AppComponent implements OnDestroy {
   }
 
   private toggleLight(): void {
-    this.isOn.update((value) => !value);
+    this.game.toggleLight();
+  }
+
+  protected formatNumber(value: number): string {
+    if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
+    if (value >= 1_000) return `${(value / 1_000).toFixed(2)}k`;
+    if (value >= 100) return value.toFixed(0);
+    return value.toFixed(1);
   }
 
   private round(value: number): number {
