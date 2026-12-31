@@ -1,53 +1,69 @@
-<main class="room" [class.room--lit]="isOn()" [class.room--danger]="game.darkSeconds() >= 30">
+<main
+  class="room"
+  [class.room--lit]="isOn()"
+  [class.room--incident]="game.incidentActive()"
+  [class.room--fear-unlocked]="game.fearUnlocked()"
+>
   <div class="room__light-cone" aria-hidden="true"></div>
   <div class="room__glow" aria-hidden="true"></div>
-
-  <div class="room-set" aria-hidden="true">
-    <div class="room-set__corner room-set__corner--left"></div>
-    <div class="room-set__corner room-set__corner--right"></div>
-    <div class="room-set__door">
-      <span class="room-set__door-handle"></span>
-    </div>
-    <div class="room-set__window">
-      <span></span><span></span>
-    </div>
-    <div class="room-set__dresser">
-      <span></span><span></span>
-    </div>
-  </div>
+  <div class="room__wall" aria-hidden="true"></div>
+  <div class="room__floor" aria-hidden="true"></div>
 
   <section class="game-hud" aria-label="Estado de la partida">
-    <div class="game-hud__resource">
-      <span class="game-hud__eye" aria-hidden="true">◉</span>
+    <div class="game-hud__resource game-hud__resource--electric">
+      <span class="game-hud__icon" aria-hidden="true">⚡</span>
       <div>
-        <span class="game-hud__label">MIEDO</span>
-        <strong>{{ formatNumber(game.fear()) }}</strong>
+        <span class="game-hud__label">ELECTRICIDAD</span>
+        <strong>{{ formatNumber(game.electricity()) }}</strong>
       </div>
     </div>
 
     <div class="game-hud__stats">
-      <span>+{{ game.fearPerSecond().toFixed(2) }}/s</span>
-      @if (!isOn()) {
-        <span class="game-hud__darkness">Oscuridad {{ game.darkSeconds().toFixed(1) }}s · ×{{ game.darknessMultiplier().toFixed(2) }}</span>
+      <span>+{{ game.electricityPerIgnition().toFixed(0) }} por encendido</span>
+      @if (game.passiveElectricityPerSecond() > 0) {
+        <span>+{{ game.passiveElectricityPerSecond().toFixed(2) }} ⚡/s</span>
       } @else {
-        <span>Luz encendida · producción detenida</span>
+        <span>Encendidos: {{ game.ignitionCount() }}</span>
       }
     </div>
+
+    @if (game.fearUnlocked()) {
+      <div class="game-hud__divider" aria-hidden="true"></div>
+      <div class="game-hud__resource game-hud__resource--fear">
+        <span class="game-hud__icon game-hud__icon--fear" aria-hidden="true">◉</span>
+        <div>
+          <span class="game-hud__label">MIEDO</span>
+          <strong>{{ formatNumber(game.fear()) }}</strong>
+        </div>
+      </div>
+
+      <div class="game-hud__stats game-hud__stats--fear">
+        @if (!isOn()) {
+          <span>+{{ game.fearPerSecond().toFixed(2) }}/s</span>
+          <span>Oscuridad {{ game.darkSeconds().toFixed(1) }}s · ×{{ game.darknessMultiplier().toFixed(1) }}</span>
+        } @else {
+          <span>+0.00/s</span>
+          <span>La luz contiene la oscuridad</span>
+        }
+      </div>
+    }
   </section>
 
   <nav class="game-actions" aria-label="Menús del juego">
     <button type="button" [class.is-active]="game.shopOpen()" (click)="game.toggleShop()">
       Mejoras
     </button>
-    <button type="button" [class.is-active]="game.archiveOpen()" (click)="game.toggleArchive()">
-      Archivo <span>{{ game.storyProgress() }}</span>
-    </button>
+    @if (game.fearUnlocked()) {
+      <button type="button" [class.is-active]="game.archiveOpen()" (click)="game.toggleArchive()">
+        Archivo <span>{{ game.storyProgress() }}</span>
+      </button>
+    }
   </nav>
 
-  <section class="lamp" aria-label="Interruptor de bombilla">
+  <section class="lamp" aria-label="Bombilla e interruptor de cuerda">
     <div class="lamp__cable" aria-hidden="true"></div>
 
-    <div class="bulb" [class.bulb--on]="isOn()" aria-hidden="true">
+    <div class="bulb" [class.bulb--on]="isOn()" [class.bulb--incident]="game.incidentActive()" aria-hidden="true">
       <div class="bulb__base">
         <span></span>
         <span></span>
@@ -79,6 +95,7 @@
         <button
           class="pull-switch__handle"
           type="button"
+          [disabled]="game.controlsLocked()"
           [attr.aria-pressed]="isOn()"
           [attr.aria-label]="isOn() ? 'Apagar la bombilla' : 'Encender la bombilla'"
           (pointerdown)="onPointerDown($event)"
@@ -93,7 +110,26 @@
     </div>
   </section>
 
+  @if (game.wallSwitchUnlocked()) {
+    <button
+      class="wall-switch"
+      type="button"
+      [class.wall-switch--on]="isOn()"
+      [disabled]="game.controlsLocked()"
+      [attr.aria-label]="isOn() ? 'Apagar desde el interruptor de pared' : 'Encender desde el interruptor de pared'"
+      (click)="game.toggleLight()"
+    >
+      <span class="wall-switch__plate" aria-hidden="true">
+        <i></i>
+      </span>
+    </button>
+  }
+
   <div class="horror-layer" aria-hidden="true">
+    @if (game.incidentPhase() === 'reveal') {
+      <div class="horror-eyes horror-eyes--far horror-eyes--incident"><i></i><i></i></div>
+    }
+
     @if (game.currentEvent(); as event) {
       @switch (event.visual) {
         @case ('eyes-far') {
@@ -116,27 +152,37 @@
     }
   </div>
 
-  @if (game.discoveryMessage(); as discovery) {
-    <aside class="discovery" aria-live="polite">
-      <span>EVENTO DESCUBIERTO</span>
-      <strong>{{ discovery.title }}</strong>
-      <small>+{{ discovery.reward }} miedo</small>
+  @if (game.incidentActive()) {
+    <div class="incident-overlay" [class.incident-overlay--blackout]="game.incidentPhase() !== 'flicker'" aria-hidden="true"></div>
+  }
+
+  @if (game.notification(); as notice) {
+    <aside class="notification" [class.notification--fear]="notice.tone === 'fear'" aria-live="polite">
+      <span>{{ notice.eyebrow }}</span>
+      <strong>{{ notice.title }}</strong>
+      <small>{{ notice.detail }}</small>
     </aside>
   }
 
   @if (game.shopOpen()) {
-    <aside class="side-panel side-panel--shop" aria-label="Mejoras">
+    <aside class="side-panel side-panel--shop" aria-label="Mejoras eléctricas">
       <header class="side-panel__header">
         <div>
-          <span>TYCOON</span>
-          <h2>Mejoras</h2>
+          <span>INFRAESTRUCTURA</span>
+          <h2>Sistema eléctrico</h2>
         </div>
         <button type="button" aria-label="Cerrar mejoras" (click)="game.closePanels()">×</button>
       </header>
 
+      <p class="panel-intro">Mejora la producción y automatiza poco a poco la habitación.</p>
+
       <div class="upgrade-list">
         @for (upgrade of game.upgradeDefinitions; track upgrade.id) {
-          <article class="upgrade-card" [class.upgrade-card--max]="game.upgradeLevel(upgrade.id) >= upgrade.maxLevel">
+          <article
+            class="upgrade-card"
+            [class.upgrade-card--locked]="!game.isUpgradeUnlocked(upgrade)"
+            [class.upgrade-card--max]="game.upgradeLevel(upgrade.id) >= upgrade.maxLevel"
+          >
             <div class="upgrade-card__top">
               <div>
                 <h3>{{ upgrade.name }}</h3>
@@ -144,18 +190,25 @@
               </div>
               <span class="upgrade-card__level">{{ game.upgradeLevel(upgrade.id) }}/{{ upgrade.maxLevel }}</span>
             </div>
-            <small>{{ upgrade.effectLabel(game.upgradeLevel(upgrade.id)) }}</small>
-            <button
-              type="button"
-              [disabled]="!game.canBuy(upgrade)"
-              (click)="game.buyUpgrade(upgrade)"
-            >
-              @if (game.upgradeLevel(upgrade.id) >= upgrade.maxLevel) {
-                Máximo
-              } @else {
-                Comprar · {{ game.upgradeCost(upgrade) }} ◉
-              }
-            </button>
+
+            @if (game.isUpgradeUnlocked(upgrade)) {
+              <small>{{ upgrade.effectLabel(game.upgradeLevel(upgrade.id)) }}</small>
+              <button
+                type="button"
+                [disabled]="!game.canBuy(upgrade)"
+                (click)="game.buyUpgrade(upgrade)"
+              >
+                @if (game.upgradeLevel(upgrade.id) >= upgrade.maxLevel) {
+                  Máximo
+                } @else {
+                  Comprar · {{ game.upgradeCost(upgrade) }} ⚡
+                }
+              </button>
+            } @else {
+              <small class="upgrade-card__locked-text">
+                Se desbloquea al producir {{ upgrade.unlockAtElectricity }} ⚡ en total.
+              </small>
+            }
           </article>
         }
       </div>
@@ -164,7 +217,7 @@
         <div class="automation-control">
           <div>
             <strong>Temporizador</strong>
-            <span>4,5 s encendida · 13 s apagada</span>
+            <span>5,5 s encendida · 6,5 s apagada</span>
           </div>
           <button
             type="button"
@@ -176,10 +229,15 @@
           </button>
         </div>
       }
+
+      <footer class="panel-footer">
+        <span>Producción total: {{ formatNumber(game.totalElectricityEarned()) }} ⚡</span>
+        <button type="button" (click)="game.resetGame()">Reiniciar</button>
+      </footer>
     </aside>
   }
 
-  @if (game.archiveOpen()) {
+  @if (game.archiveOpen() && game.fearUnlocked()) {
     <aside class="side-panel side-panel--archive" aria-label="Archivo paranormal">
       <header class="side-panel__header">
         <div>
@@ -189,7 +247,7 @@
         <button type="button" aria-label="Cerrar archivo" (click)="game.closePanels()">×</button>
       </header>
 
-      <p class="archive-intro">Cada apagón puede revelar un capítulo. Si vuelves a encender antes de que termine, el evento se pierde.</p>
+      <p class="panel-intro">El primer fallo no parece haber sido un accidente. Cada apagón puede revelar algo más.</p>
 
       <ol class="archive-list">
         @for (event of game.storyDefinitions; track event.id; let index = $index) {
@@ -211,16 +269,24 @@
         }
       </ol>
 
-      <footer class="archive-footer">
-        <span>Tiempo total a oscuras: {{ game.totalDarkSeconds().toFixed(0) }}s</span>
-        <button type="button" (click)="game.resetGame()">Reiniciar partida</button>
+      <footer class="panel-footer">
+        <span>Tiempo a oscuras: {{ game.totalDarkSeconds().toFixed(0) }} s</span>
+        <span>Miedo total: {{ formatNumber(game.totalFearEarned()) }}</span>
       </footer>
     </aside>
   }
 
-  <div class="hint" [class.hint--lit]="isOn()" [class.hint--hidden]="game.shopOpen() || game.archiveOpen()">
+  <div
+    class="hint"
+    [class.hint--lit]="isOn()"
+    [class.hint--hidden]="game.shopOpen() || game.archiveOpen() || game.incidentActive()"
+  >
     <span class="hint__arrow" aria-hidden="true">↓</span>
-    <p>{{ isOn() ? 'Tira para apagar. La oscuridad produce miedo.' : 'Cuanto más esperes, más miedo generas.' }}</p>
+    @if (!game.fearUnlocked()) {
+      <p>{{ isOn() ? 'Tira de la cuerda para apagar.' : 'Vuelve a tirar para encender y generar electricidad.' }}</p>
+    } @else {
+      <p>{{ isOn() ? 'La luz mantiene la habitación en calma.' : 'La oscuridad está produciendo algo más.' }}</p>
+    }
   </div>
 
   <div class="floor-shadow" aria-hidden="true"></div>

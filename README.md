@@ -1,94 +1,102 @@
-# Angular Bombilla — Horror Tycoon MVP 1
+# Bombilla Tycoon - MVP 2
 
-Primer MVP jugable del concepto **horror tycoon** construido sobre la demo de la bombilla y la cuerda física.
+Segundo MVP del proyecto. La progresión cambia para que el jugador empiece creyendo que está ante un pequeño tycoon eléctrico y descubra más adelante la economía del miedo.
 
 ## Requisitos
 
-- Node.js 24.15+ (probado conceptualmente para tu Node 24.23.0)
+- Node 24.15+ (el proyecto del usuario usa Node 24.23.0)
 - npm 11+
 - Angular 22.3.2+
 
-> Incluyo un `.npmrc` local apuntando a `https://registry.npmjs.org/` para que este proyecto no herede el Artifactory corporativo que te bloqueó antes.
+El `.npmrc` local usa el registro público de npm para no heredar el Artifactory corporativo.
 
-## Arranque
+## Ejecutar
 
 ```bash
 npm install
 npm start
 ```
 
-Abre `http://localhost:4200`.
+Si ya habías instalado las dependencias del MVP anterior, tras sustituir `src` y `tsconfig.json` normalmente basta con:
 
-## Qué incluye este MVP
-
-### Bucle principal
-
-- La partida empieza con la luz encendida.
-- Tirar de la cuerda apaga/enciende la bombilla.
-- Al apagar recibes una pequeña recompensa inicial.
-- Mientras permanezca apagada generas **Miedo (◉)** por segundo.
-- El multiplicador de oscuridad crece al superar 8, 18, 30 y 45 segundos.
-- Encender la luz reinicia el tiempo de la sesión oscura.
-
-### Historia paranormal: El Observador
-
-La historia tiene cinco capítulos progresivos:
-
-1. Algo te observa.
-2. Está más cerca.
-3. No estaba solo.
-4. La niña.
-5. La mano.
-
-Solo puede avanzarse un capítulo por cada sesión de oscuridad. Si enciendes la luz mientras el evento está reproduciéndose, ese intento se cancela y tendrás que volver a provocarlo.
-
-Los capítulos descubiertos se guardan en el **Archivo paranormal**.
-
-### Mejoras
-
-- **Filamento inestable**: aumenta la producción base.
-- **Cortinas opacas**: aumenta el multiplicador de oscuridad.
-- **Espejo agrietado**: aumenta la recompensa de los eventos.
-- **Temporizador eléctrico**: desbloquea automatización encendido/apagado y puede pausarse.
-
-### Persistencia
-
-La partida se guarda automáticamente en `localStorage` cada pocos segundos y en acciones relevantes.
-
-Clave utilizada:
-
-```text
-angular-bombilla-mvp1
+```bash
+npm start
 ```
 
-Desde el Archivo paranormal puedes reiniciar la partida.
+## Bucle inicial
 
-## Arquitectura inicial
+Al comenzar solo existen:
+
+- habitación vacía;
+- bombilla;
+- cuerda física;
+- electricidad (⚡).
+
+La electricidad se obtiene al pasar la bombilla de apagada a encendida. El apagado no entrega recompensa.
+
+### Mejoras eléctricas
+
+- **Bobina de inducción**: aumenta la electricidad de cada encendido.
+- **Condensador**: genera electricidad pasiva mientras la luz está encendida.
+- **Interruptor de pared**: añade físicamente un interruptor a la habitación.
+- **Temporizador eléctrico**: automatiza ciclos y puede detenerse.
+
+## Incidente
+
+El miedo no existe al principio. El incidente solo puede activarse cuando se cumplen las tres condiciones:
+
+- 72 ⚡ producidos en total;
+- 14 encendidos;
+- interruptor de pared instalado.
+
+En el siguiente encendido válido la bombilla empieza a fallar:
+
+1. varios parpadeos;
+2. apagón forzado;
+3. controles bloqueados temporalmente;
+4. aparición breve de dos ojos;
+5. vuelve la luz;
+6. se descubre el recurso **Miedo (◉)** y el Archivo paranormal.
+
+## Después del incidente
+
+Cuando la luz está apagada:
+
+- se genera miedo por segundo;
+- el multiplicador aumenta con el tiempo a oscuras;
+- pueden progresar capítulos de `El Observador`;
+- solo avanza un capítulo por cada sesión de oscuridad.
+
+El primer capítulo, `Primer contacto`, es el propio incidente. Los siguientes son:
+
+1. Está más cerca.
+2. No estaba solo.
+3. La niña.
+4. La mano.
+
+## Habitación
+
+La habitación comienza deliberadamente vacía. Se eliminaron puerta, ventana y mueble del MVP anterior. Los elementos deberán aparecer por progresión o ser comprados; en este MVP el primero es el interruptor de pared.
+
+## Guardado
+
+Se utiliza `localStorage` con la clave:
 
 ```text
-src/app/
-├── app.component.ts       # escena + física de cuerda + interacción
-├── app.component.html     # habitación, HUD, eventos y paneles
-├── app.component.scss     # escena, animaciones y UI
-└── game/
-    ├── game.models.ts
-    ├── game-data.ts       # historia y catálogo de mejoras
-    └── game-state.service.ts # economía, eventos, progreso y guardado
+angular-bombilla-horror-mvp2
 ```
 
-La lógica del juego ya está separada de la representación. Esto es intencionado para que en la siguiente fase podamos sustituir la habitación HTML/SCSS por una escena Angular Three sin reescribir economía, progresión, guardado ni eventos.
+Se usa una clave nueva para que las partidas del MVP anterior, donde el miedo existía desde el comienzo, no contaminen esta progresión.
 
-## Angular Three
+## Arquitectura
 
-Este MVP **todavía no usa Three.js**. Primero valida el bucle de juego y el ritmo de los eventos con la escena actual.
+La lógica está separada de la escena:
 
-El proyecto ya se deja en Angular 22.3.2+, compatible con Angular Three 5. Cuando pasemos la habitación a 3D, la instalación recomendada por Angular Three será la del plugin/core correspondiente a la rama 5 y mantendremos el estado del juego separado de la escena.
+```text
+src/app/game/
+  game.models.ts
+  game-data.ts
+  game-state.service.ts
+```
 
-## Siguiente fase propuesta
-
-1. Instalar Angular Three 5.
-2. Crear habitación 3D con cámara fija.
-3. Bombilla como fuente de luz real.
-4. Reproducir los cinco eventos actuales en la escena 3D.
-5. Mantener temporalmente la cuerda 2D o migrarla después a físicas 3D.
-6. Añadir ambientación sonora y más eventos ambientales no narrativos.
+Esto permite sustituir más adelante la habitación HTML/SCSS por Angular Three / Three.js sin rehacer economía, progresión, guardado ni eventos.

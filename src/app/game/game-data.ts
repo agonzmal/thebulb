@@ -1,89 +1,102 @@
 import { HorrorEventDefinition, UpgradeDefinition } from './game.models';
 
+export const FIRST_CONTACT_EVENT: HorrorEventDefinition = {
+  id: 'first-contact',
+  title: 'Primer contacto',
+  description: 'Durante un fallo eléctrico, dos ojos permanecieron abiertos donde no había nada.',
+  visual: 'eyes-far',
+  minDarkSeconds: 0,
+  reward: 1,
+  storyStage: 1,
+  durationMs: 1800
+};
+
 export const HORROR_STORY: readonly HorrorEventDefinition[] = [
-  {
-    id: 'watcher-eyes-far',
-    title: 'Algo te observa',
-    description: 'Dos puntos pálidos aparecen al fondo de la habitación.',
-    visual: 'eyes-far',
-    minDarkSeconds: 6,
-    reward: 6,
-    storyStage: 1,
-    durationMs: 2600
-  },
+  FIRST_CONTACT_EVENT,
   {
     id: 'watcher-eyes-near',
     title: 'Está más cerca',
-    description: 'Los mismos ojos regresan. Esta vez no están en el mismo sitio.',
+    description: 'Los mismos ojos regresan. Esta vez están demasiado cerca de la bombilla.',
     visual: 'eyes-near',
-    minDarkSeconds: 11,
-    reward: 14,
+    minDarkSeconds: 9,
+    reward: 8,
     storyStage: 2,
     durationMs: 2800
   },
   {
     id: 'watcher-shadow',
     title: 'No estaba solo',
-    description: 'Una silueta atraviesa la pared como si la habitación no existiera.',
+    description: 'Una silueta atraviesa la habitación como si la pared no existiera.',
     visual: 'shadow',
-    minDarkSeconds: 16,
-    reward: 26,
+    minDarkSeconds: 15,
+    reward: 18,
     storyStage: 3,
     durationMs: 3200
   },
   {
     id: 'watcher-girl',
     title: 'La niña',
-    description: 'Una niña cruza corriendo la habitación y se detiene bajo la luz apagada.',
+    description: 'Una niña cruza corriendo la habitación y se detiene justo bajo la luz apagada.',
     visual: 'girl',
     minDarkSeconds: 22,
-    reward: 44,
+    reward: 34,
     storyStage: 4,
     durationMs: 4200
   },
   {
     id: 'watcher-hand',
     title: 'La mano',
-    description: 'Algo enorme desciende desde arriba. La niña desaparece con ello.',
+    description: 'Algo enorme desciende desde arriba. Cuando la luz vuelve, la niña ya no está.',
     visual: 'hand',
     minDarkSeconds: 30,
-    reward: 95,
+    reward: 72,
     storyStage: 5,
     durationMs: 5200
   }
 ] as const;
 
-export const UPGRADES: readonly UpgradeDefinition[] = [
+export const ELECTRIC_UPGRADES: readonly UpgradeDefinition[] = [
   {
-    id: 'filament',
-    name: 'Filamento inestable',
-    description: 'La bombilla deja una carga residual que alimenta el miedo al apagarla.',
-    baseCost: 12,
+    id: 'coil',
+    name: 'Bobina de inducción',
+    description: 'Aprovecha mejor cada encendido y recupera más carga al activar la bombilla.',
+    baseCost: 6,
     maxLevel: 5,
-    effectLabel: (level) => `+${(level * 0.12).toFixed(2)} miedo/s base`
+    unlockAtElectricity: 0,
+    effectLabel: (level) => `+${level} ⚡ por encendido`
   },
   {
-    id: 'curtains',
-    name: 'Cortinas opacas',
-    description: 'La habitación se vuelve más oscura y cada segundo sin luz vale más.',
-    baseCost: 28,
+    id: 'capacitor',
+    name: 'Condensador',
+    description: 'Mientras la bombilla está encendida, acumula lentamente una pequeña carga adicional.',
+    baseCost: 18,
     maxLevel: 5,
-    effectLabel: (level) => `+${level * 15}% producción en oscuridad`
+    unlockAtElectricity: 8,
+    effectLabel: (level) => `+${(level * 0.08).toFixed(2)} ⚡/s con la luz encendida`
   },
   {
-    id: 'mirror',
-    name: 'Espejo agrietado',
-    description: 'Los eventos dejan una impresión más intensa y pagan más miedo.',
-    baseCost: 58,
-    maxLevel: 3,
-    effectLabel: (level) => `+${level * 20}% recompensa de eventos`
+    id: 'wallSwitch',
+    name: 'Interruptor de pared',
+    description: 'Instala un interruptor físico en la habitación para controlar la luz sin tirar de la cuerda.',
+    baseCost: 42,
+    maxLevel: 1,
+    unlockAtElectricity: 28,
+    effectLabel: (level) => level > 0 ? 'Interruptor instalado' : 'Añade un nuevo elemento a la habitación'
   },
   {
     id: 'automation',
     name: 'Temporizador eléctrico',
-    description: 'Permite automatizar ciclos de luz. Puedes detenerlo cuando quieras.',
-    baseCost: 130,
+    description: 'Automatiza ciclos de encendido y apagado. Puede detenerse en cualquier momento.',
+    baseCost: 125,
     maxLevel: 1,
-    effectLabel: (level) => level > 0 ? 'Automatización desbloqueada' : 'Bloqueado'
+    unlockAtElectricity: 90,
+    requires: 'wallSwitch',
+    effectLabel: (level) => level > 0 ? 'Ciclos automáticos desbloqueados' : 'Requiere interruptor de pared'
   }
 ] as const;
+
+export const INCIDENT_REQUIREMENTS = {
+  totalElectricity: 72,
+  ignitions: 14,
+  requiredUpgrade: 'wallSwitch' as const
+};
