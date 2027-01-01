@@ -100,3 +100,11 @@ src/app/game/
 ```
 
 Esto permite sustituir más adelante la habitación HTML/SCSS por Angular Three / Three.js sin rehacer economía, progresión, guardado ni eventos.
+
+
+## MVP 3 - habitación que recuerda
+
+- El fallo eléctrico corrompe visualmente el HUD y deja la red sin lectura durante el apagón.
+- Tras el capítulo `No estaba solo`, aparece una silla que el jugador nunca compró.
+- La silla cambia de posición después del capítulo de la niña y termina volcada al completar la historia.
+- La anomalía se deriva del progreso guardado, así que persiste al recargar sin añadir estado duplicado al save.

@@ -13,17 +13,30 @@
     <div class="game-hud__resource game-hud__resource--electric">
       <span class="game-hud__icon" aria-hidden="true">⚡</span>
       <div>
-        <span class="game-hud__label">ELECTRICIDAD</span>
-        <strong>{{ formatNumber(game.electricity()) }}</strong>
+        <span class="game-hud__label">
+          {{ game.incidentActive() ? 'RED ELÉCTRICA' : 'ELECTRICIDAD' }}
+        </span>
+        <strong [class.game-hud__fault-value]="game.incidentActive()">
+          @if (game.incidentPhase() === 'blackout' || game.incidentPhase() === 'reveal') {
+            ---
+          } @else {
+            {{ formatNumber(game.electricity()) }}
+          }
+        </strong>
       </div>
     </div>
 
     <div class="game-hud__stats">
-      <span>+{{ game.electricityPerIgnition().toFixed(0) }} por encendido</span>
-      @if (game.passiveElectricityPerSecond() > 0) {
-        <span>+{{ game.passiveElectricityPerSecond().toFixed(2) }} ⚡/s</span>
+      @if (game.incidentActive()) {
+        <span class="game-hud__fault-status">{{ game.incidentStatus() }}</span>
+        <span>No responde</span>
       } @else {
-        <span>Encendidos: {{ game.ignitionCount() }}</span>
+        <span>+{{ game.electricityPerIgnition().toFixed(0) }} por encendido</span>
+        @if (game.passiveElectricityPerSecond() > 0) {
+          <span>+{{ game.passiveElectricityPerSecond().toFixed(2) }} ⚡/s</span>
+        } @else {
+          <span>Encendidos: {{ game.ignitionCount() }}</span>
+        }
       }
     </div>
 
@@ -123,6 +136,19 @@
         <i></i>
       </span>
     </button>
+  }
+
+  @if (game.roomContaminationStage() > 0) {
+    <div
+      class="room-anomaly room-anomaly--chair"
+      [class.room-anomaly--stage-2]="game.roomContaminationStage() === 2"
+      [class.room-anomaly--stage-3]="game.roomContaminationStage() === 3"
+      aria-hidden="true"
+    >
+      <span class="room-anomaly__back"></span>
+      <span class="room-anomaly__seat"></span>
+      <i></i><i></i><i></i><i></i>
+    </div>
   }
 
   <div class="horror-layer" aria-hidden="true">

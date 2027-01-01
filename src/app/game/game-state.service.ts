@@ -79,6 +79,26 @@ export class GameStateService {
   readonly storyProgress = computed(() => `${this.storyStage()}/${HORROR_STORY.length}`);
   readonly nextStoryEvent = computed(() => HORROR_STORY[this.storyStage()] ?? null);
 
+  // La habitación empieza completamente vacía. Las anomalías persistentes solo
+  // aparecen después de que la historia paranormal haya avanzado.
+  readonly roomContaminationStage = computed(() => {
+    if (!this.fearUnlocked()) return 0;
+    const stage = this.storyStage();
+    if (stage >= 5) return 3;
+    if (stage >= 4) return 2;
+    if (stage >= 3) return 1;
+    return 0;
+  });
+
+  readonly incidentStatus = computed(() => {
+    switch (this.incidentPhase()) {
+      case 'flicker': return 'TENSIÓN INESTABLE';
+      case 'blackout': return 'SIN SEÑAL';
+      case 'reveal': return 'ERROR DE RED';
+      default: return '';
+    }
+  });
+
   readonly upgradeDefinitions = ELECTRIC_UPGRADES;
   readonly storyDefinitions = HORROR_STORY;
   readonly incidentRequirements = INCIDENT_REQUIREMENTS;
@@ -375,12 +395,15 @@ export class GameStateService {
       this.discoveredEvents.update((events) => events.includes(event.id) ? events : [...events, event.id]);
       this.currentEvent.set(null);
 
+      const roomChanged = event.storyStage >= 3;
       this.showNotification({
-        eyebrow: 'EVENTO DESCUBIERTO',
+        eyebrow: roomChanged ? 'LA HABITACIÓN HA CAMBIADO' : 'EVENTO DESCUBIERTO',
         title: event.title,
-        detail: `+${event.reward} miedo`,
+        detail: roomChanged
+          ? `+${event.reward} miedo · mira alrededor cuando vuelva la luz`
+          : `+${event.reward} miedo`,
         tone: 'fear'
-      });
+      }, roomChanged ? 4700 : 3600);
 
       this.scheduleNextEvent();
       this.save();
