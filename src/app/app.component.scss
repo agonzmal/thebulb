@@ -1393,3 +1393,40 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* === MVP 4 · primera escena 3D ============================================ */
+.room-3d {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #050607;
+}
+
+.room-3d ngt-canvas,
+.room-3d canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* La cuerda sigue siendo el control 2D estable mientras el mundo pasa a 3D. */
+.lamp--rope-only {
+  z-index: 6;
+}
+
+/* El render 3D ya se encarga de pared, suelo, bombilla, sombras y silla. */
+.room--lit::before,
+.room__glow,
+.room__light-cone,
+.room__wall,
+.room__floor {
+  pointer-events: none;
+}
+
+@media (max-width: 700px) {
+  .pull-switch {
+    left: calc(50% + 82px);
+  }
+}

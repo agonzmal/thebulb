@@ -4,10 +4,15 @@
   [class.room--incident]="game.incidentActive()"
   [class.room--fear-unlocked]="game.fearUnlocked()"
 >
-  <div class="room__light-cone" aria-hidden="true"></div>
-  <div class="room__glow" aria-hidden="true"></div>
-  <div class="room__wall" aria-hidden="true"></div>
-  <div class="room__floor" aria-hidden="true"></div>
+  <div class="room-3d" aria-hidden="true">
+    <ngt-canvas
+      shadows
+      [camera]="{ position: [0, 2.7, 8.6], fov: 48, near: 0.1, far: 50 }"
+      [lookAt]="[0, 2.55, -1.6]"
+    >
+      <app-game-scene *canvasContent />
+    </ngt-canvas>
+  </div>
 
   <section class="game-hud" aria-label="Estado de la partida">
     <div class="game-hud__resource game-hud__resource--electric">
@@ -73,21 +78,7 @@
     }
   </nav>
 
-  <section class="lamp" aria-label="Bombilla e interruptor de cuerda">
-    <div class="lamp__cable" aria-hidden="true"></div>
-
-    <div class="bulb" [class.bulb--on]="isOn()" [class.bulb--incident]="game.incidentActive()" aria-hidden="true">
-      <div class="bulb__base">
-        <span></span>
-        <span></span>
-        <span></span>
-      </div>
-      <div class="bulb__neck"></div>
-      <div class="bulb__glass">
-        <span class="bulb__filament"></span>
-      </div>
-    </div>
-
+  <section class="lamp lamp--rope-only" aria-label="Interruptor de cuerda de la bombilla">
     <div #pullSwitch class="pull-switch" [class.pull-switch--dragging]="isDragging">
       <span class="pull-switch__ceiling-mount" aria-hidden="true"></span>
 
@@ -138,19 +129,6 @@
     </button>
   }
 
-  @if (game.roomContaminationStage() > 0) {
-    <div
-      class="room-anomaly room-anomaly--chair"
-      [class.room-anomaly--stage-2]="game.roomContaminationStage() === 2"
-      [class.room-anomaly--stage-3]="game.roomContaminationStage() === 3"
-      aria-hidden="true"
-    >
-      <span class="room-anomaly__back"></span>
-      <span class="room-anomaly__seat"></span>
-      <i></i><i></i><i></i><i></i>
-    </div>
-  }
-
   <div class="horror-layer" aria-hidden="true">
     @if (game.incidentPhase() === 'reveal') {
       <div class="horror-eyes horror-eyes--far horror-eyes--incident"><i></i><i></i></div>
@@ -163,9 +141,6 @@
         }
         @case ('eyes-near') {
           <div class="horror-eyes horror-eyes--near"><i></i><i></i></div>
-        }
-        @case ('shadow') {
-          <div class="horror-shadow"></div>
         }
         @case ('girl') {
           <div class="horror-girl horror-girl--running"><span></span></div>

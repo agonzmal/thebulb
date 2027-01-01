@@ -1,4 +1,6 @@
-export type HorrorVisual = 'eyes-far' | 'eyes-near' | 'shadow' | 'girl' | 'hand';
+export type HorrorVisual = 'eyes-far' | 'eyes-near' | 'bound-man' | 'girl' | 'hand';
+
+export type HorrorEventCompletion = 'timer' | 'light-on';
 
 export type IncidentPhase = 'idle' | 'flicker' | 'blackout' | 'reveal' | 'complete';
 
@@ -11,6 +13,7 @@ export interface HorrorEventDefinition {
   reward: number;
   storyStage: number;
   durationMs: number;
+  completion?: HorrorEventCompletion;
 }
 
 export type UpgradeId = 'coil' | 'capacitor' | 'wallSwitch' | 'automation';

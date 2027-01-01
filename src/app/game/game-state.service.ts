@@ -232,13 +232,24 @@ export class GameStateService {
     const wasOn = this.lightOn();
     if (wasOn === on) return;
 
+    // Algunos eventos solo terminan cuando el jugador decide encender la luz.
+    // La figura de la silla desaparece en ese mismo gesto y la silla queda como residuo persistente.
+    const activeEvent = this.currentEvent();
+    if (on && activeEvent?.completion === 'light-on') {
+      this.completeStoryEvent(activeEvent);
+    }
+
     this.lightOn.set(on);
     this.automationAccumulator = 0;
 
     if (on) {
       this.darkSeconds.set(0);
       this.sessionAdvancedStory = false;
-      this.cancelCurrentEvent();
+
+      // Los eventos normales se pierden si el jugador interrumpe la oscuridad antes de completarlos.
+      if (this.currentEvent()) {
+        this.cancelCurrentEvent();
+      }
 
       if (rewardIgnition) {
         this.ignitionCount.update((value) => value + 1);
@@ -382,7 +393,16 @@ export class GameStateService {
     this.currentEvent.set(event);
     this.sessionAdvancedStory = true;
 
-    if (this.eventTimer !== null) window.clearTimeout(this.eventTimer);
+    if (this.eventTimer !== null) {
+      window.clearTimeout(this.eventTimer);
+      this.eventTimer = null;
+    }
+
+    // La escena de la silla no desaparece por tiempo: permanece inmóvil en la oscuridad
+    // hasta que el jugador enciende la luz. Ese gesto es parte del propio evento.
+    if (event.completion === 'light-on') {
+      return;
+    }
 
     this.eventTimer = window.setTimeout(() => {
       if (this.lightOn()) {
@@ -390,24 +410,33 @@ export class GameStateService {
         return;
       }
 
-      this.addFear(event.reward);
-      this.storyStage.set(Math.max(this.storyStage(), event.storyStage));
-      this.discoveredEvents.update((events) => events.includes(event.id) ? events : [...events, event.id]);
-      this.currentEvent.set(null);
-
-      const roomChanged = event.storyStage >= 3;
-      this.showNotification({
-        eyebrow: roomChanged ? 'LA HABITACIÓN HA CAMBIADO' : 'EVENTO DESCUBIERTO',
-        title: event.title,
-        detail: roomChanged
-          ? `+${event.reward} miedo · mira alrededor cuando vuelva la luz`
-          : `+${event.reward} miedo`,
-        tone: 'fear'
-      }, roomChanged ? 4700 : 3600);
-
-      this.scheduleNextEvent();
-      this.save();
+      this.completeStoryEvent(event);
     }, event.durationMs);
+  }
+
+  private completeStoryEvent(event: HorrorEventDefinition): void {
+    if (this.eventTimer !== null) {
+      window.clearTimeout(this.eventTimer);
+      this.eventTimer = null;
+    }
+
+    this.addFear(event.reward);
+    this.storyStage.set(Math.max(this.storyStage(), event.storyStage));
+    this.discoveredEvents.update((events) => events.includes(event.id) ? events : [...events, event.id]);
+    this.currentEvent.set(null);
+
+    const roomChanged = event.storyStage >= 3;
+    this.showNotification({
+      eyebrow: roomChanged ? 'LA HABITACIÓN HA CAMBIADO' : 'EVENTO DESCUBIERTO',
+      title: event.title,
+      detail: roomChanged
+        ? `+${event.reward} miedo · algo ha quedado atrás`
+        : `+${event.reward} miedo`,
+      tone: 'fear'
+    }, roomChanged ? 4700 : 3600);
+
+    this.scheduleNextEvent();
+    this.save();
   }
 
   private cancelCurrentEvent(): void {

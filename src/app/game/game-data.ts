@@ -24,14 +24,15 @@ export const HORROR_STORY: readonly HorrorEventDefinition[] = [
     durationMs: 2800
   },
   {
-    id: 'watcher-shadow',
-    title: 'No estaba solo',
-    description: 'Una silueta atraviesa la habitación como si la pared no existiera.',
-    visual: 'shadow',
+    id: 'watcher-chair',
+    title: 'La silla',
+    description: 'En la oscuridad hay un hombre inmóvil, atado a una silla y con un saco sobre la cabeza. Su cuello cae en un ángulo imposible. Al encender la luz, él ya no está.',
+    visual: 'bound-man',
     minDarkSeconds: 15,
-    reward: 18,
+    reward: 24,
     storyStage: 3,
-    durationMs: 3200
+    durationMs: 1800,
+    completion: 'light-on'
   },
   {
     id: 'watcher-girl',

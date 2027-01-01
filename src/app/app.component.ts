@@ -7,7 +7,9 @@ import {
   inject,
   signal
 } from '@angular/core';
+import { NgtCanvas } from 'angular-three/dom';
 import { GameStateService } from './game/game-state.service';
+import { GameSceneComponent } from './scene/game-scene.component';
 
 interface RopePoint {
   x: number;
@@ -19,6 +21,7 @@ interface RopePoint {
 @Component({
   selector: 'app-root',
   standalone: true,
+  imports: [NgtCanvas, GameSceneComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

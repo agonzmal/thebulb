@@ -1,110 +1,62 @@
-# Bombilla Tycoon - MVP 2
+# Bombilla Tycoon · MVP 4 (primer salto 3D)
 
-Segundo MVP del proyecto. La progresión cambia para que el jugador empiece creyendo que está ante un pequeño tycoon eléctrico y descubra más adelante la economía del miedo.
+Esta versión mantiene la economía eléctrica + descubrimiento del miedo de los MVP anteriores y mueve la escena principal a Angular Three / Three.js.
 
-## Requisitos
+## Qué cambia
 
-- Node 24.15+ (el proyecto del usuario usa Node 24.23.0)
-- npm 11+
-- Angular 22.3.2+
+- Habitación, suelo, paredes, techo y bombilla pasan a una escena 3D real.
+- La bombilla usa una `PointLight` real y proyecta sombras.
+- La cuerda sigue siendo el control 2D físico ya estabilizado. Se migrará más adelante a física 3D para no mezclar dos cambios grandes a la vez.
+- La silla es ahora un objeto 3D persistente.
+- El capítulo 3 cambia completamente:
+  - tras 15 s de oscuridad aparece una silla con un hombre inmóvil atado;
+  - lleva un saco sobre la cabeza y la cabeza queda vencida hacia un lado;
+  - no hay gore: la postura y la iluminación cuentan el evento;
+  - el evento NO termina por tiempo;
+  - permanece en la oscuridad hasta que el jugador enciende la luz;
+  - al encender, el hombre desaparece y queda únicamente la silla;
+  - la silla seguirá cambiando de posición en los capítulos posteriores como antes.
 
-El `.npmrc` local usa el registro público de npm para no heredar el Artifactory corporativo.
-
-## Ejecutar
+## Dependencias nuevas
 
 ```bash
 npm install
-npm start
 ```
 
-Si ya habías instalado las dependencias del MVP anterior, tras sustituir `src` y `tsconfig.json` normalmente basta con:
+El proyecto añade:
+
+- `angular-three@5.5.1`
+- `three@0.184.0`
+- `ngxtension`
+- `@types/three`
+
+Después:
 
 ```bash
 npm start
 ```
 
-## Bucle inicial
+## Para probar el evento nuevo
 
-Al comenzar solo existen:
-
-- habitación vacía;
-- bombilla;
-- cuerda física;
-- electricidad (⚡).
-
-La electricidad se obtiene al pasar la bombilla de apagada a encendida. El apagado no entrega recompensa.
-
-### Mejoras eléctricas
-
-- **Bobina de inducción**: aumenta la electricidad de cada encendido.
-- **Condensador**: genera electricidad pasiva mientras la luz está encendida.
-- **Interruptor de pared**: añade físicamente un interruptor a la habitación.
-- **Temporizador eléctrico**: automatiza ciclos y puede detenerse.
-
-## Incidente
-
-El miedo no existe al principio. El incidente solo puede activarse cuando se cumplen las tres condiciones:
-
-- 72 ⚡ producidos en total;
-- 14 encendidos;
-- interruptor de pared instalado.
-
-En el siguiente encendido válido la bombilla empieza a fallar:
-
-1. varios parpadeos;
-2. apagón forzado;
-3. controles bloqueados temporalmente;
-4. aparición breve de dos ojos;
-5. vuelve la luz;
-6. se descubre el recurso **Miedo (◉)** y el Archivo paranormal.
-
-## Después del incidente
-
-Cuando la luz está apagada:
-
-- se genera miedo por segundo;
-- el multiplicador aumenta con el tiempo a oscuras;
-- pueden progresar capítulos de `El Observador`;
-- solo avanza un capítulo por cada sesión de oscuridad.
-
-El primer capítulo, `Primer contacto`, es el propio incidente. Los siguientes son:
-
-1. Está más cerca.
-2. No estaba solo.
-3. La niña.
-4. La mano.
-
-## Habitación
-
-La habitación comienza deliberadamente vacía. Se eliminaron puerta, ventana y mueble del MVP anterior. Los elementos deberán aparecer por progresión o ser comprados; en este MVP el primero es el interruptor de pared.
-
-## Guardado
-
-Se utiliza `localStorage` con la clave:
-
-```text
-angular-bombilla-horror-mvp2
-```
-
-Se usa una clave nueva para que las partidas del MVP anterior, donde el miedo existía desde el comienzo, no contaminen esta progresión.
+Si tu guardado ya había superado el antiguo capítulo 3, usa **Mejoras → Reiniciar** para volver a recorrer la historia desde el principio. El guardado anterior se mantiene deliberadamente compatible.
 
 ## Arquitectura
 
-La lógica está separada de la escena:
-
 ```text
-src/app/game/
-  game.models.ts
-  game-data.ts
-  game-state.service.ts
+src/app/
+├── game/
+│   ├── game-data.ts
+│   ├── game.models.ts
+│   └── game-state.service.ts
+├── scene/
+│   └── game-scene.component.ts   # mundo 3D
+├── app.component.ts              # UI + cuerda 2D
+├── app.component.html
+└── app.component.scss
 ```
 
-Esto permite sustituir más adelante la habitación HTML/SCSS por Angular Three / Three.js sin rehacer economía, progresión, guardado ni eventos.
+La separación es intencionada: `game/` no depende de Three.js. Más adelante podremos sustituir primitivas por modelos GLTF, añadir postprocesado o físicas Rapier sin rehacer la economía ni la progresión.
 
+## Nota de validación
 
-## MVP 3 - habitación que recuerda
-
-- El fallo eléctrico corrompe visualmente el HUD y deja la red sin lectura durante el apagón.
-- Tras el capítulo `No estaba solo`, aparece una silla que el jugador nunca compró.
-- La silla cambia de posición después del capítulo de la niña y termina volcada al completar la historia.
-- La anomalía se deriva del progreso guardado, así que persiste al recargar sin añadir estado duplicado al save.
+El código y la estructura se han revisado, pero en el entorno de generación no se pudo completar `npm install` porque DNS hacia `registry.npmjs.org` devuelve `EAI_AGAIN`. Por eso el build Angular final debe ejecutarse localmente después de instalar las nuevas dependencias.
