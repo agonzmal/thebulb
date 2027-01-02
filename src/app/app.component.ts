@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { GameStateService } from './game/game-state.service';
 import { GameSceneComponent } from './scene/game-scene.component';
+import { UserSettingsService } from './settings/user-settings.service';
 
 interface RopePoint {
   x: number;
@@ -27,11 +28,13 @@ interface RopePoint {
 })
 export class AppComponent implements OnDestroy {
   protected readonly game = inject(GameStateService);
+  protected readonly settings = inject(UserSettingsService);
   @ViewChild('pullSwitch', { read: ElementRef })
   private pullSwitch?: ElementRef<HTMLElement>;
 
   readonly isOn = this.game.lightOn;
   readonly developerPanelOpen = signal(false);
+  readonly settingsOpen = signal(false);
   readonly ropePath = signal('');
   readonly handleX = signal(0);
   readonly handleY = signal(344);
@@ -180,10 +183,40 @@ export class AppComponent implements OnDestroy {
     this.startPhysics();
   }
 
+  protected toggleShop(): void {
+    this.settingsOpen.set(false);
+    this.developerPanelOpen.set(false);
+    this.game.toggleShop();
+  }
+
+  protected toggleArchive(): void {
+    this.settingsOpen.set(false);
+    this.developerPanelOpen.set(false);
+    this.game.toggleArchive();
+  }
+
+  protected toggleSettings(): void {
+    const next = !this.settingsOpen();
+    this.game.closePanels();
+    this.developerPanelOpen.set(false);
+    this.settingsOpen.set(next);
+  }
+
+  protected closeSettings(): void {
+    this.settingsOpen.set(false);
+  }
+
+  protected onBrightnessInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    if (!target) return;
+    this.settings.setBrightness(Number(target.value));
+  }
+
   protected toggleDeveloperPanel(): void {
     if (!this.game.developerToolsEnabled) return;
     this.developerPanelOpen.update((open) => !open);
     if (this.developerPanelOpen()) {
+      this.settingsOpen.set(false);
       this.game.closePanels();
     }
   }

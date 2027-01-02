@@ -11,6 +11,17 @@ import {
 } from '@angular/core';
 import * as THREE from 'three';
 import { GameStateService } from '../game/game-state.service';
+import { UserSettingsService } from '../settings/user-settings.service';
+
+interface LightingTarget {
+  ambient: number;
+  hemisphere: number;
+  residual: number;
+  bulb: number;
+  spot: number;
+  exposure: number;
+  background: THREE.Color;
+}
 
 @Component({
   selector: 'app-game-scene',
@@ -36,6 +47,7 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
   private canvasRef!: ElementRef<HTMLCanvasElement>;
 
   private readonly game = inject(GameStateService);
+  private readonly settings = inject(UserSettingsService);
   private readonly zone = inject(NgZone);
 
   private renderer?: THREE.WebGLRenderer;
@@ -43,17 +55,22 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
   private camera?: THREE.PerspectiveCamera;
   private resizeObserver?: ResizeObserver;
   private renderRequestId: number | null = null;
+  private lightingAnimationFrame: number | null = null;
 
   private ambientLight?: THREE.AmbientLight;
   private hemisphereLight?: THREE.HemisphereLight;
+  private residualLight?: THREE.DirectionalLight;
+  private residualLightTarget?: THREE.Object3D;
   private bulbLight?: THREE.PointLight;
   private bulbSpotLight?: THREE.SpotLight;
-  private eventLight?: THREE.SpotLight;
-  private eventLightTarget?: THREE.Object3D;
   private bulbGlassMaterial?: THREE.MeshPhysicalMaterial;
   private filamentMaterial?: THREE.MeshStandardMaterial;
   private chairGroup?: THREE.Group;
   private boundManGroup?: THREE.Group;
+
+  private lastLightOn: boolean | null = null;
+  private lastIncidentActive: boolean | null = null;
+  private lastBrightness: number | null = null;
 
   constructor() {
     effect(() => {
@@ -61,8 +78,9 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
       const incidentActive = this.game.incidentActive();
       const contaminationStage = this.game.roomContaminationStage();
       const currentVisual = this.game.currentEvent()?.visual ?? null;
+      const brightness = this.settings.brightness();
 
-      this.syncLighting(lightOn, incidentActive, currentVisual);
+      this.syncLighting(lightOn, incidentActive, false, brightness);
       this.syncParanormalState(lightOn, contaminationStage, currentVisual);
       this.queueRender();
     });
@@ -73,7 +91,8 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     this.syncLighting(
       this.game.lightOn(),
       this.game.incidentActive(),
-      this.game.currentEvent()?.visual ?? null
+      true,
+      this.settings.brightness()
     );
     this.syncParanormalState(
       this.game.lightOn(),
@@ -88,6 +107,11 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     if (this.renderRequestId !== null) {
       cancelAnimationFrame(this.renderRequestId);
       this.renderRequestId = null;
+    }
+
+    if (this.lightingAnimationFrame !== null) {
+      cancelAnimationFrame(this.lightingAnimationFrame);
+      this.lightingAnimationFrame = null;
     }
 
     this.resizeObserver?.disconnect();
@@ -106,17 +130,21 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
       stencil: false
     });
 
-    // 2x/3x DPR multiplica muy rápido el coste del canvas y de las sombras.
-    // 1.5 conserva una imagen nítida y reduce bastante GPU/memoria.
     this.renderer.setPixelRatio(Math.min(dpr, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+
+    // La habitación es prácticamente estática. Evitamos regenerar el mapa de
+    // sombras en cada render y solo lo invalidamos cuando algo relevante cambia.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
+
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.32;
+    this.renderer.toneMappingExposure = 1.08;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#070809');
+    this.scene.background = new THREE.Color('#080b0f');
 
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 50);
     this.camera.position.set(0, 3.05, 8.6);
@@ -131,25 +159,36 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
   private createLights(): void {
     if (!this.scene) return;
 
-    // Luz de adaptación. Incluso a oscuras necesitamos leer suelo y paredes
-    // muy débilmente para que la oscuridad tenga profundidad y no sea un negro plano.
-    this.ambientLight = new THREE.AmbientLight('#d7d2c5', 0.62);
+    // Iluminación global. No pertenece a ningún evento: cuando la bombilla se
+    // apaga simula la mínima luz residual con la que el ojo acaba distinguiendo
+    // paredes, suelo y siluetas.
+    this.ambientLight = new THREE.AmbientLight('#bac4cb', 0.26);
     this.scene.add(this.ambientLight);
 
-    this.hemisphereLight = new THREE.HemisphereLight('#c9d2d7', '#171914', 0.46);
+    this.hemisphereLight = new THREE.HemisphereLight('#91a1ad', '#171b18', 0.24);
     this.scene.add(this.hemisphereLight);
 
-    // La PointLight aporta rebote general, pero NO genera sombras. Las sombras
-    // cúbicas de una PointLight requieren seis renderizados extra por frame.
-    this.bulbLight = new THREE.PointLight('#ffd98a', 66, 13, 1.72);
+    this.residualLightTarget = new THREE.Object3D();
+    this.residualLightTarget.position.set(0, 0.9, -2.7);
+    this.scene.add(this.residualLightTarget);
+
+    this.residualLight = new THREE.DirectionalLight('#8198aa', 0.18);
+    this.residualLight.position.set(-2.8, 4.2, 3.2);
+    this.residualLight.target = this.residualLightTarget;
+    this.residualLight.castShadow = false;
+    this.scene.add(this.residualLight);
+
+    // Rebote cálido de la bombilla. No genera sombras: una PointLight con
+    // sombras necesita seis mapas de profundidad y es demasiado cara aquí.
+    this.bulbLight = new THREE.PointLight('#ffd98a', 42, 10.5, 1.86);
     this.bulbLight.position.set(0, 4.35, -0.75);
     this.bulbLight.castShadow = false;
     this.scene.add(this.bulbLight);
 
-    // Única luz principal con sombras. Es mucho más barata y controlable.
-    this.bulbSpotLight = new THREE.SpotLight('#ffd58a', 96, 15, Math.PI * 0.31, 0.7, 1.42);
+    // Única luz con sombras de la escena.
+    this.bulbSpotLight = new THREE.SpotLight('#ffd58a', 112, 13, Math.PI * 0.255, 0.68, 1.5);
     this.bulbSpotLight.position.set(0, 4.34, -0.75);
-    this.bulbSpotLight.target.position.set(0, 0.02, -1.65);
+    this.bulbSpotLight.target.position.set(0, 0.02, -1.25);
     this.bulbSpotLight.castShadow = true;
     this.bulbSpotLight.shadow.mapSize.set(512, 512);
     this.bulbSpotLight.shadow.camera.near = 0.25;
@@ -158,18 +197,6 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     this.bulbSpotLight.shadow.normalBias = 0.025;
     this.scene.add(this.bulbSpotLight);
     this.scene.add(this.bulbSpotLight.target);
-
-    // Luz narrativa independiente: a oscuras no ilumina toda la habitación,
-    // solo revela lo suficiente del evento para que el jugador pueda verlo.
-    this.eventLightTarget = new THREE.Object3D();
-    this.eventLightTarget.position.set(-2.05, 1.45, -3.2);
-    this.scene.add(this.eventLightTarget);
-
-    this.eventLight = new THREE.SpotLight('#93a9b8', 0, 8.5, Math.PI * 0.32, 0.82, 1.35);
-    this.eventLight.position.set(-0.75, 3.2, 0.2);
-    this.eventLight.target = this.eventLightTarget;
-    this.eventLight.castShadow = false;
-    this.scene.add(this.eventLight);
   }
 
   private createRoom(): void {
@@ -177,26 +204,28 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
 
     const room = new THREE.Group();
 
-    // Los materiales eran tan oscuros que incluso la luz ambiental apenas
-    // tenía señal sobre la que trabajar. Siguen siendo apagados, pero ahora
-    // conservan detalle tanto encendidos como durante la adaptación nocturna.
     const floorMaterial = new THREE.MeshStandardMaterial({
-      color: '#514d44',
-      roughness: 0.94,
+      color: '#504d46',
+      roughness: 0.95,
       metalness: 0
     });
     const wallMaterial = new THREE.MeshStandardMaterial({
-      color: '#41423d',
-      roughness: 0.97,
-      metalness: 0
-    });
-    const sideWallMaterial = new THREE.MeshStandardMaterial({
-      color: '#393b36',
+      color: '#363a38',
       roughness: 0.98,
       metalness: 0
     });
+    const sideWallMaterial = new THREE.MeshStandardMaterial({
+      color: '#2c302e',
+      roughness: 0.99,
+      metalness: 0
+    });
     const ceilingMaterial = new THREE.MeshStandardMaterial({
-      color: '#32332f',
+      color: '#292c2a',
+      roughness: 0.97,
+      metalness: 0
+    });
+    const trimMaterial = new THREE.MeshStandardMaterial({
+      color: '#252a27',
       roughness: 0.96,
       metalness: 0
     });
@@ -218,8 +247,24 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     room.add(rightWall);
 
     const ceiling = this.boxMesh([11, 0.16, 10], ceilingMaterial, [0, 6, -0.25]);
-    ceiling.receiveShadow = false;
     room.add(ceiling);
+
+    // Detalle estructural muy barato: ayuda a leer la habitación a oscuras sin
+    // llenarla de muebles ni restar impacto a las apariciones.
+    room.add(this.boxMesh([10.82, 0.12, 0.08], trimMaterial, [0, 0.06, -4.87]));
+    room.add(this.boxMesh([0.08, 0.12, 9.72], trimMaterial, [-5.37, 0.06, -0.25]));
+    room.add(this.boxMesh([0.08, 0.12, 9.72], trimMaterial, [5.37, 0.06, -0.25]));
+
+    // Tres juntas sutiles en el suelo para dar profundidad. No proyectan sombra
+    // y por tanto apenas añaden coste al render.
+    const seamMaterial = new THREE.MeshStandardMaterial({
+      color: '#34332f',
+      roughness: 1,
+      metalness: 0
+    });
+    for (const z of [-3.35, -1.7, -0.05, 1.6]) {
+      room.add(this.boxMesh([10.4, 0.008, 0.018], seamMaterial, [0, 0.006, z]));
+    }
 
     this.scene.add(room);
   }
@@ -236,7 +281,6 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
       cableMaterial
     );
     cable.position.set(0, 5.52, 0);
-    // La propia luminaria no debe bloquear una luz que nace dentro de ella.
     cable.castShadow = false;
     group.add(cable);
 
@@ -269,7 +313,6 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     );
     glass.position.set(0, 4.53, 0);
     glass.scale.set(0.86, 1.13, 0.86);
-    // Esto elimina el gran óvalo negro que aparecía en el suelo.
     glass.castShadow = false;
     glass.receiveShadow = false;
     group.add(glass);
@@ -297,9 +340,11 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     const chair = new THREE.Group();
     chair.visible = false;
 
-    const wood = new THREE.MeshStandardMaterial({ color: '#4a3b2e', roughness: 0.9 });
-    const darkWood = new THREE.MeshStandardMaterial({ color: '#382f27', roughness: 0.93 });
-    const legMaterial = new THREE.MeshStandardMaterial({ color: '#302821', roughness: 0.92 });
+    // Colores algo menos cercanos al negro. Siguen siendo oscuros, pero ahora
+    // responden a la misma luz residual de la habitación y forman silueta.
+    const wood = new THREE.MeshStandardMaterial({ color: '#5b4938', roughness: 0.9 });
+    const darkWood = new THREE.MeshStandardMaterial({ color: '#463a30', roughness: 0.93 });
+    const legMaterial = new THREE.MeshStandardMaterial({ color: '#39312b', roughness: 0.92 });
 
     chair.add(this.boxMesh([1.08, 0.16, 1.02], wood, [0, 0.82, 0], true, true));
     chair.add(this.boxMesh([1.02, 1.28, 0.14], darkWood, [0, 1.54, -0.43], true, true));
@@ -325,13 +370,13 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
 
   private createBoundFigure(): THREE.Group {
     const figure = new THREE.Group();
-    const clothes = new THREE.MeshStandardMaterial({ color: '#25282b', roughness: 0.98 });
-    const darkerClothes = new THREE.MeshStandardMaterial({ color: '#1d2022', roughness: 1 });
-    const armMaterial = new THREE.MeshStandardMaterial({ color: '#25272a', roughness: 1 });
-    const rope = new THREE.MeshStandardMaterial({ color: '#806b49', roughness: 1 });
-    const neckMaterial = new THREE.MeshStandardMaterial({ color: '#484944', roughness: 1 });
-    const sackMaterial = new THREE.MeshStandardMaterial({ color: '#75634a', roughness: 1 });
-    const sackEdge = new THREE.MeshStandardMaterial({ color: '#44382b', roughness: 1 });
+    const clothes = new THREE.MeshStandardMaterial({ color: '#343a40', roughness: 0.98 });
+    const darkerClothes = new THREE.MeshStandardMaterial({ color: '#2a2f34', roughness: 1 });
+    const armMaterial = new THREE.MeshStandardMaterial({ color: '#32373c', roughness: 1 });
+    const rope = new THREE.MeshStandardMaterial({ color: '#8b7651', roughness: 1 });
+    const neckMaterial = new THREE.MeshStandardMaterial({ color: '#555750', roughness: 1 });
+    const sackMaterial = new THREE.MeshStandardMaterial({ color: '#817058', roughness: 1 });
+    const sackEdge = new THREE.MeshStandardMaterial({ color: '#514435', roughness: 1 });
 
     const torso = this.boxMesh([0.7, 1.16, 0.42], clothes, [0, 1.78, 0], true);
     torso.rotation.set(-0.08, 0, 0);
@@ -401,18 +446,73 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     return figure;
   }
 
-  private syncLighting(lightOn: boolean, incidentActive: boolean, currentVisual: string | null): void {
-    if (!this.ambientLight || !this.hemisphereLight || !this.bulbLight || !this.bulbSpotLight) return;
+  private syncLighting(
+    lightOn: boolean,
+    incidentActive: boolean,
+    force = false,
+    brightness = this.settings.brightness()
+  ): void {
+    if (
+      !this.renderer ||
+      !this.scene ||
+      !this.ambientLight ||
+      !this.hemisphereLight ||
+      !this.residualLight ||
+      !this.bulbLight ||
+      !this.bulbSpotLight
+    ) {
+      return;
+    }
 
-    const paranormalReveal = !lightOn && currentVisual === 'bound-man';
+    if (
+      !force
+      && this.lastLightOn === lightOn
+      && this.lastIncidentActive === incidentActive
+      && this.lastBrightness === brightness
+    ) {
+      return;
+    }
 
-    // Encendida: habitación legible y cálida. Apagada: adaptación ocular tenue,
-    // suficiente para reconocer suelo/paredes sin perder sensación de oscuridad.
-    this.ambientLight.intensity = lightOn ? 0.62 : paranormalReveal ? 0.24 : 0.17;
-    this.hemisphereLight.intensity = lightOn ? 0.46 : paranormalReveal ? 0.18 : 0.12;
-    this.bulbLight.intensity = lightOn ? (incidentActive ? 38 : 66) : 0;
-    this.bulbSpotLight.intensity = lightOn ? (incidentActive ? 52 : 96) : 0;
-    this.bulbSpotLight.castShadow = lightOn;
+    const brightnessMultiplier = THREE.MathUtils.clamp(brightness / 100, 0.6, 1.4);
+    const brightnessChanged = this.lastBrightness !== null && this.lastBrightness !== brightness;
+
+    this.lastLightOn = lightOn;
+    this.lastIncidentActive = incidentActive;
+    this.lastBrightness = brightness;
+
+    const baseTarget: LightingTarget = lightOn
+      ? {
+          // Con la bombilla encendida evitamos abusar de la luz ambiente: el
+          // suelo y el centro reciben el foco, mientras las paredes conservan
+          // caída de luz y contraste.
+          ambient: incidentActive ? 0.24 : 0.28,
+          hemisphere: incidentActive ? 0.2 : 0.24,
+          residual: 0.05,
+          bulb: incidentActive ? 28 : 42,
+          spot: incidentActive ? 64 : 112,
+          exposure: incidentActive ? 1.04 : 1.12,
+          background: new THREE.Color('#080b0f')
+        }
+      : {
+          // Luz residual global, deliberadamente insuficiente para verlo todo.
+          // Permite leer suelo y siluetas, pero mantiene oscuras las paredes y
+          // las esquinas. Los eventos no tienen iluminación propia.
+          ambient: 0.16,
+          hemisphere: 0.22,
+          residual: 0.28,
+          bulb: 0,
+          spot: 0,
+          exposure: 1.18,
+          background: new THREE.Color('#080d12')
+        };
+
+    const target: LightingTarget = {
+      ...baseTarget,
+      exposure: baseTarget.exposure * brightnessMultiplier
+    };
+
+    const duration = force ? 0 : brightnessChanged ? 120 : incidentActive ? 90 : lightOn ? 180 : 900;
+    this.animateLightingTo(target, duration);
 
     if (this.bulbGlassMaterial) {
       this.bulbGlassMaterial.color.set(lightOn ? '#fff1b1' : '#697077');
@@ -428,6 +528,85 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
       this.filamentMaterial.emissiveIntensity = lightOn ? 2 : 0;
       this.filamentMaterial.needsUpdate = true;
     }
+
+    this.bulbSpotLight.castShadow = lightOn;
+    this.invalidateShadows();
+  }
+
+  private animateLightingTo(target: LightingTarget, durationMs: number): void {
+    if (
+      !this.renderer ||
+      !this.scene ||
+      !this.ambientLight ||
+      !this.hemisphereLight ||
+      !this.residualLight ||
+      !this.bulbLight ||
+      !this.bulbSpotLight
+    ) {
+      return;
+    }
+
+    if (this.lightingAnimationFrame !== null) {
+      cancelAnimationFrame(this.lightingAnimationFrame);
+      this.lightingAnimationFrame = null;
+    }
+
+    const startAmbient = this.ambientLight.intensity;
+    const startHemisphere = this.hemisphereLight.intensity;
+    const startResidual = this.residualLight.intensity;
+    const startBulb = this.bulbLight.intensity;
+    const startSpot = this.bulbSpotLight.intensity;
+    const startExposure = this.renderer.toneMappingExposure;
+    const startBackground = (this.scene.background instanceof THREE.Color)
+      ? this.scene.background.clone()
+      : new THREE.Color('#0b0e12');
+
+    const apply = (progress: number): void => {
+      if (
+        !this.renderer ||
+        !this.scene ||
+        !this.ambientLight ||
+        !this.hemisphereLight ||
+        !this.residualLight ||
+        !this.bulbLight ||
+        !this.bulbSpotLight
+      ) {
+        return;
+      }
+
+      // easeOutCubic: la adaptación empieza rápido y termina poco a poco.
+      const t = 1 - Math.pow(1 - progress, 3);
+      this.ambientLight.intensity = THREE.MathUtils.lerp(startAmbient, target.ambient, t);
+      this.hemisphereLight.intensity = THREE.MathUtils.lerp(startHemisphere, target.hemisphere, t);
+      this.residualLight.intensity = THREE.MathUtils.lerp(startResidual, target.residual, t);
+      this.bulbLight.intensity = THREE.MathUtils.lerp(startBulb, target.bulb, t);
+      this.bulbSpotLight.intensity = THREE.MathUtils.lerp(startSpot, target.spot, t);
+      this.renderer.toneMappingExposure = THREE.MathUtils.lerp(startExposure, target.exposure, t);
+      this.scene.background = startBackground.clone().lerp(target.background, t);
+      this.renderer.render(this.scene, this.camera!);
+    };
+
+    if (durationMs <= 0) {
+      apply(1);
+      return;
+    }
+
+    const startedAt = performance.now();
+
+    this.zone.runOutsideAngular(() => {
+      const frame = (now: number): void => {
+        const progress = Math.min(1, (now - startedAt) / durationMs);
+        apply(progress);
+
+        if (progress < 1) {
+          this.lightingAnimationFrame = requestAnimationFrame(frame);
+        } else {
+          this.lightingAnimationFrame = null;
+        }
+      };
+
+      this.lightingAnimationFrame = requestAnimationFrame(frame);
+    });
   }
 
   private syncParanormalState(
@@ -435,7 +614,7 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     contaminationStage: number,
     currentVisual: string | null
   ): void {
-    if (!this.chairGroup || !this.boundManGroup || !this.eventLight || !this.eventLightTarget) return;
+    if (!this.chairGroup || !this.boundManGroup) return;
 
     const boundFigureVisible = !lightOn && currentVisual === 'bound-man';
     const chairVisible = contaminationStage > 0 || boundFigureVisible;
@@ -454,27 +633,13 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
       this.chairGroup.rotation.set(0, 0.22, 0);
     }
 
-    if (boundFigureVisible) {
-      const chairPosition = this.chairGroup.position;
+    // Si cambia un objeto que proyecta sombra, el mapa se recalcula una sola vez.
+    this.invalidateShadows();
+  }
 
-      // Colocamos la luz respecto al evento, no respecto a la cámara. Así el
-      // hombre sigue siendo visible aunque cambiemos su posición en la historia.
-      this.eventLight.position.set(
-        chairPosition.x + 1.25,
-        3.35,
-        chairPosition.z + 2.2
-      );
-      this.eventLightTarget.position.set(
-        chairPosition.x,
-        1.48,
-        chairPosition.z
-      );
-      this.eventLight.visible = true;
-      this.eventLight.intensity = 22;
-    } else {
-      this.eventLight.intensity = 0;
-      this.eventLight.visible = false;
-    }
+  private invalidateShadows(): void {
+    if (!this.renderer?.shadowMap.enabled) return;
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private observeSize(): void {
@@ -490,6 +655,7 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
       this.renderer.setSize(width, height, false);
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
+      this.invalidateShadows();
       this.queueRender();
     };
 
@@ -499,9 +665,8 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * La escena 3D actual es esencialmente estática: economía, cuerda y HUD viven
-   * fuera del canvas. Renderizar a 60 FPS permanentemente desperdiciaba GPU/CPU.
-   * Ahora renderizamos solo cuando cambia una señal del juego o el tamaño.
+   * La escena permanece en render bajo demanda. Solo la transición breve de
+   * adaptación ocular usa varios frames; una vez termina, la GPU vuelve a reposo.
    */
   private queueRender(): void {
     if (!this.renderer || !this.scene || !this.camera || this.renderRequestId !== null) return;

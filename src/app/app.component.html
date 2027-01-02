@@ -62,14 +62,17 @@
   </section>
 
   <nav class="game-actions" aria-label="Menús del juego">
-    <button type="button" [class.is-active]="game.shopOpen()" (click)="game.toggleShop()">
+    <button type="button" [class.is-active]="game.shopOpen()" (click)="toggleShop()">
       Mejoras
     </button>
     @if (game.fearUnlocked()) {
-      <button type="button" [class.is-active]="game.archiveOpen()" (click)="game.toggleArchive()">
+      <button type="button" [class.is-active]="game.archiveOpen()" (click)="toggleArchive()">
         Archivo <span>{{ game.storyProgress() }}</span>
       </button>
     }
+    <button type="button" [class.is-active]="settingsOpen()" (click)="toggleSettings()">
+      Ajustes
+    </button>
   </nav>
 
   <section class="lamp lamp--rope-only" aria-label="Interruptor de cuerda de la bombilla">
@@ -271,6 +274,60 @@
     </aside>
   }
 
+  @if (settingsOpen()) {
+    <aside class="side-panel side-panel--settings" aria-label="Ajustes del juego">
+      <header class="side-panel__header">
+        <div>
+          <span>CONFIGURACIÓN</span>
+          <h2>Imagen</h2>
+        </div>
+        <button type="button" aria-label="Cerrar ajustes" (click)="closeSettings()">×</button>
+      </header>
+
+      <p class="panel-intro">
+        Ajusta la visibilidad a tu pantalla. El valor recomendado conserva las sombras sin ocultar las siluetas importantes.
+      </p>
+
+      <section class="settings-card">
+        <div class="settings-card__heading">
+          <div>
+            <strong>Brillo</strong>
+            <span>Exposición de la imagen</span>
+          </div>
+          <output for="game-brightness">{{ settings.brightness() }}%</output>
+        </div>
+
+        <input
+          id="game-brightness"
+          class="settings-range"
+          type="range"
+          min="60"
+          max="140"
+          step="5"
+          [value]="settings.brightness()"
+          (input)="onBrightnessInput($event)"
+          aria-label="Brillo del juego"
+        >
+
+        <div class="settings-range__labels" aria-hidden="true">
+          <span>Más oscuro</span>
+          <span>Recomendado · 90%</span>
+          <span>Más claro</span>
+        </div>
+      </section>
+
+      <div class="settings-note">
+        <span aria-hidden="true">◐</span>
+        <p>La oscuridad forma parte del juego. Subir el brillo mejora la accesibilidad, pero algunos eventos perderán contraste.</p>
+      </div>
+
+      <footer class="panel-footer">
+        <span>Los ajustes se guardan automáticamente.</span>
+        <button type="button" (click)="settings.reset()">Restablecer</button>
+      </footer>
+    </aside>
+  }
+
   @if (game.developerToolsEnabled) {
     <button
       class="developer-toggle"
@@ -341,7 +398,7 @@
   <div
     class="hint"
     [class.hint--lit]="isOn()"
-    [class.hint--hidden]="game.shopOpen() || game.archiveOpen() || game.incidentActive() || developerPanelOpen()"
+    [class.hint--hidden]="game.shopOpen() || game.archiveOpen() || settingsOpen() || game.incidentActive() || developerPanelOpen()"
   >
     <span class="hint__arrow" aria-hidden="true">↓</span>
     @if (!game.fearUnlocked()) {
@@ -351,5 +408,4 @@
     }
   </div>
 
-  <div class="floor-shadow" aria-hidden="true"></div>
 </main>
