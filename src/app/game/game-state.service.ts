@@ -105,6 +105,7 @@ export class GameStateService {
   readonly incidentRequirements = INCIDENT_REQUIREMENTS;
 
   private lastTick = performance.now();
+  private readonly tickIntervalMs = 100;
   private sessionAdvancedStory = false;
   private nextEventCheckAt = 0;
   private saveAccumulator = 0;
@@ -118,7 +119,7 @@ export class GameStateService {
   constructor() {
     this.load();
     this.scheduleNextEvent();
-    requestAnimationFrame((time) => this.tick(time));
+    this.scheduleTick();
   }
 
   toggleLight(): void {
@@ -412,7 +413,7 @@ export class GameStateService {
   }
 
   private tick(time: number): void {
-    const dt = Math.min(Math.max((time - this.lastTick) / 1000, 0), 0.1);
+    const dt = Math.min(Math.max((time - this.lastTick) / 1000, 0), 0.25);
     this.lastTick = time;
 
     const passiveElectricity = this.passiveElectricityPerSecond() * dt;
@@ -444,7 +445,11 @@ export class GameStateService {
       this.save();
     }
 
-    requestAnimationFrame((nextTime) => this.tick(nextTime));
+    this.scheduleTick();
+  }
+
+  private scheduleTick(): void {
+    window.setTimeout(() => this.tick(performance.now()), this.tickIntervalMs);
   }
 
   private queueIncidentIfReady(): void {

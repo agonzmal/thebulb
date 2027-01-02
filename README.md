@@ -1,38 +1,38 @@
-# Bombilla Horror Tycoon · MVP 4.2
+# Bombilla Horror Tycoon · MVP 4.3
 
-Esta versión mantiene Three.js directo dentro de Angular y añade dos mejoras orientadas a desarrollo y legibilidad visual.
+Corrección visual y optimización sobre MVP 4.2.
 
-## Iluminación 3D
+## Iluminación corregida
 
-- Materiales de suelo, paredes y techo más claros.
-- Mayor luz ambiental cuando la bombilla está encendida.
-- `PointLight` más potente alrededor de la bombilla.
-- Nuevo `SpotLight` cálido dirigido al suelo para que el haz ilumine realmente la habitación.
-- Cámara ligeramente inclinada hacia el suelo para mejorar la lectura espacial.
-- En oscuridad se conserva una cantidad mínima de luz ambiental; sigue siendo oscura, pero no un canvas negro absoluto.
+- La habitación mantiene detalle visible con la luz apagada: suelo y paredes se distinguen de forma tenue.
+- El evento del hombre atado recibe una luz narrativa fría propia cuando aparece en oscuridad, sin iluminar toda la habitación.
+- El foco del evento sigue la posición de la silla, por lo que funciona también cuando la historia mueve el objeto.
+- Suelo, paredes, silla, ropa y saco usan materiales algo más legibles manteniendo una estética oscura.
+- Se elimina el gran óvalo/mancha negra bajo la bombilla: cable, casquillo, cristal y filamento ya no proyectan sombras desde una luz situada dentro de la luminaria.
 
-## Herramientas DEV
+## Optimización
 
-Con `ng serve` aparece un botón `DEV` en la esquina inferior derecha. El panel no se muestra en modo producción.
+- La PointLight de la bombilla ya no genera sombras cúbicas (6 shadow passes por actualización).
+- Solo el SpotLight principal genera sombras y su mapa baja a 512x512.
+- Las sombras se desactivan completamente mientras la bombilla está apagada.
+- DPR del WebGLRenderer limitado a 1.5.
+- Menos segmentos en geometrías redondas que no necesitan tanta resolución.
+- La escena Three.js deja de renderizar continuamente a 60 FPS: solo renderiza al cambiar estado o tamaño.
+- El bucle de economía/eventos pasa de requestAnimationFrame a 10 Hz usando delta time.
+- Liberación de geometrías/materiales sin repetir disposals al destruir la escena.
 
-Permite:
+## Probar el evento
 
-- Añadir +100 / +1000 de electricidad.
-- Maximizar todas las mejoras eléctricas.
-- Preparar los requisitos del incidente.
-- Reproducir el incidente que descubre el miedo.
-- Desbloquear miedo instantáneamente.
-- Añadir miedo.
-- Lanzar directamente cualquiera de los capítulos paranormales.
-- Forzar luz encendida/apagada.
-- Reiniciar la partida.
+Con `ng serve`:
 
-Para probar el evento de la silla, abre `DEV > Eventos > 3 La silla`. La habitación se apaga y aparece el hombre atado. Enciende la luz con la cuerda, el interruptor o el botón DEV para completar el evento y dejar la silla sola.
+1. Abre `DEV`.
+2. En `Eventos`, lanza `3 · La silla`.
+3. A oscuras debe distinguirse el hombre atado y el saco gracias a una iluminación fría muy tenue.
+4. Enciende la luz.
+5. El hombre desaparece y queda únicamente la silla.
 
-## Ejecutar
-
-No hay dependencias nuevas respecto a MVP 4.1.
+No hay dependencias nuevas.
 
 ```bash
-npm start
+ng serve
 ```
