@@ -60,3 +60,16 @@ La separación es intencionada: `game/` no depende de Three.js. Más adelante po
 ## Nota de validación
 
 El código y la estructura se han revisado, pero en el entorno de generación no se pudo completar `npm install` porque DNS hacia `registry.npmjs.org` devuelve `EAI_AGAIN`. Por eso el build Angular final debe ejecutarse localmente después de instalar las nuevas dependencias.
+
+## MVP 4.1 - correccion de compilacion 3D
+
+Esta revision elimina `angular-three` y usa `three` directamente desde un componente Angular. El renderer 3D sigue aislado en `src/app/scene/game-scene.component.ts`, pero ya no depende del custom renderer ni de las ampliaciones de tipos DOM de Angular Three.
+
+Después de sustituir los archivos ejecuta:
+
+```bash
+npm install
+npm start
+```
+
+Si vienes del MVP 4 anterior, `npm install` también retirará `angular-three` y `ngxtension` del árbol de dependencias al usar el nuevo `package.json`.

@@ -5,13 +5,7 @@
   [class.room--fear-unlocked]="game.fearUnlocked()"
 >
   <div class="room-3d" aria-hidden="true">
-    <ngt-canvas
-      shadows
-      [camera]="{ position: [0, 2.7, 8.6], fov: 48, near: 0.1, far: 50 }"
-      [lookAt]="[0, 2.55, -1.6]"
-    >
-      <app-game-scene *canvasContent />
-    </ngt-canvas>
+    <app-game-scene />
   </div>
 
   <section class="game-hud" aria-label="Estado de la partida">

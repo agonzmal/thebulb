@@ -1430,3 +1430,10 @@
     left: calc(50% + 82px);
   }
 }
+
+/* Three.js directo: el componente ocupa todo el contenedor 3D. */
+.room-3d app-game-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
