@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, isDevMode, signal } from '@angular/core';
 import {
   ELECTRIC_UPGRADES,
   FIRST_CONTACT_EVENT,
@@ -24,6 +24,7 @@ const DEFAULT_UPGRADES: Record<UpgradeId, number> = {
 
 @Injectable({ providedIn: 'root' })
 export class GameStateService {
+  readonly developerToolsEnabled = isDevMode();
   readonly lightOn = signal(true);
 
   readonly electricity = signal(0);
@@ -111,6 +112,7 @@ export class GameStateService {
   private eventTimer: number | null = null;
   private incidentTimers: number[] = [];
   private incidentQueued = false;
+  private incidentPreviewOnly = false;
   private automationAccumulator = 0;
 
   constructor() {
@@ -223,9 +225,153 @@ export class GameStateService {
 
     this.sessionAdvancedStory = false;
     this.incidentQueued = false;
+    this.incidentPreviewOnly = false;
     this.automationAccumulator = 0;
     this.scheduleNextEvent();
     localStorage.removeItem(SAVE_KEY);
+  }
+
+  devAddElectricity(amount: number): void {
+    if (!this.developerToolsEnabled || !Number.isFinite(amount) || amount <= 0) return;
+    this.addElectricity(amount);
+    this.showNotification({
+      eyebrow: 'DEV',
+      title: `+${Math.round(amount)} electricidad`,
+      detail: 'Recurso añadido para pruebas.',
+      tone: 'neutral'
+    }, 1400);
+    this.save();
+  }
+
+  devAddFear(amount: number): void {
+    if (!this.developerToolsEnabled || !Number.isFinite(amount) || amount <= 0) return;
+    this.devUnlockFear(false);
+    this.addFear(amount);
+    this.showNotification({
+      eyebrow: 'DEV',
+      title: `+${Math.round(amount)} miedo`,
+      detail: 'Recurso añadido para pruebas.',
+      tone: 'neutral'
+    }, 1400);
+    this.save();
+  }
+
+  devMaxElectricUpgrades(): void {
+    if (!this.developerToolsEnabled) return;
+
+    const levels = { ...this.upgrades() };
+    for (const upgrade of ELECTRIC_UPGRADES) {
+      levels[upgrade.id] = upgrade.maxLevel;
+    }
+
+    this.upgrades.set(levels);
+    this.totalElectricityEarned.set(Math.max(this.totalElectricityEarned(), 500));
+    this.electricity.set(Math.max(this.electricity(), 500));
+    this.ignitionCount.set(Math.max(this.ignitionCount(), INCIDENT_REQUIREMENTS.ignitions));
+    this.automationEnabled.set(false);
+    this.showNotification({
+      eyebrow: 'DEV',
+      title: 'Sistema eléctrico preparado',
+      detail: 'Todas las mejoras eléctricas están al máximo.',
+      tone: 'neutral'
+    }, 1800);
+    this.save();
+  }
+
+  devPrepareIncident(): void {
+    if (!this.developerToolsEnabled) return;
+
+    this.totalElectricityEarned.set(Math.max(
+      this.totalElectricityEarned(),
+      INCIDENT_REQUIREMENTS.totalElectricity
+    ));
+    this.electricity.set(Math.max(this.electricity(), 150));
+    this.ignitionCount.set(Math.max(this.ignitionCount(), INCIDENT_REQUIREMENTS.ignitions));
+    this.upgrades.update((levels) => ({
+      ...levels,
+      [INCIDENT_REQUIREMENTS.requiredUpgrade]: Math.max(
+        levels[INCIDENT_REQUIREMENTS.requiredUpgrade] ?? 0,
+        1
+      )
+    }));
+    this.showNotification({
+      eyebrow: 'DEV',
+      title: 'Incidente preparado',
+      detail: 'La siguiente secuencia puede reproducirse directamente.',
+      tone: 'neutral'
+    }, 1800);
+    this.save();
+  }
+
+  devTriggerIncident(): void {
+    if (!this.developerToolsEnabled || this.incidentActive()) return;
+
+    this.cancelCurrentEvent();
+    this.clearIncidentTimers();
+    this.closePanels();
+    this.incidentQueued = false;
+    this.incidentPhase.set('idle');
+    this.incidentPreviewOnly = this.fearUnlocked();
+    this.startIncident(true);
+  }
+
+  devUnlockFear(showNotice = true): void {
+    if (!this.developerToolsEnabled) return;
+
+    this.clearIncidentTimers();
+    this.incidentQueued = false;
+    this.incidentPreviewOnly = false;
+    this.incidentPhase.set('complete');
+    this.fearUnlocked.set(true);
+    this.storyStage.set(Math.max(this.storyStage(), 1));
+    this.discoveredEvents.update((events) =>
+      events.includes(FIRST_CONTACT_EVENT.id) ? events : [FIRST_CONTACT_EVENT.id, ...events]
+    );
+    this.forceLight(true);
+    this.darkSeconds.set(0);
+    this.scheduleNextEvent();
+
+    if (showNotice) {
+      this.showNotification({
+        eyebrow: 'DEV',
+        title: 'Miedo desbloqueado',
+        detail: 'Los eventos paranormales ya están disponibles.',
+        tone: 'neutral'
+      }, 1600);
+    }
+    this.save();
+  }
+
+  devTriggerStoryEvent(index: number): void {
+    if (!this.developerToolsEnabled) return;
+
+    const safeIndex = Math.max(0, Math.min(HORROR_STORY.length - 1, Math.floor(index)));
+    const event = HORROR_STORY[safeIndex];
+    if (!event) return;
+
+    this.devUnlockFear(false);
+    this.cancelCurrentEvent();
+    this.clearIncidentTimers();
+    this.closePanels();
+    this.automationEnabled.set(false);
+    this.automationAccumulator = 0;
+    this.incidentPhase.set('complete');
+
+    // Dejamos los capítulos anteriores marcados como descubiertos para que el
+    // estado visual de la habitación sea coherente con el evento que probamos.
+    const previousIds = HORROR_STORY.slice(0, safeIndex).map((item) => item.id);
+    this.discoveredEvents.set(previousIds);
+    this.storyStage.set(safeIndex);
+    this.sessionAdvancedStory = false;
+    this.forceLight(false);
+    this.darkSeconds.set(event.minDarkSeconds);
+    this.startEvent(event);
+    this.save();
+  }
+
+  devForceLight(on: boolean): void {
+    if (!this.developerToolsEnabled) return;
+    this.applyLight(on, false);
   }
 
   private applyLight(on: boolean, rewardIgnition: boolean): void {
@@ -315,8 +461,9 @@ export class GameStateService {
     this.incidentTimers.push(timer);
   }
 
-  private startIncident(): void {
-    if (this.fearUnlocked() || this.incidentActive()) return;
+  private startIncident(force = false): void {
+    if ((!force && this.fearUnlocked()) || this.incidentActive()) return;
+    if (!force) this.incidentPreviewOnly = false;
 
     this.incidentQueued = false;
     this.closePanels();
@@ -349,12 +496,26 @@ export class GameStateService {
   private completeIncident(): void {
     this.forceLight(true);
     this.incidentPhase.set('complete');
+    this.darkSeconds.set(0);
+    this.sessionAdvancedStory = false;
+
+    if (this.incidentPreviewOnly) {
+      this.incidentPreviewOnly = false;
+      this.showNotification({
+        eyebrow: 'DEV · PREVISUALIZACIÓN',
+        title: 'Incidente completado',
+        detail: 'El progreso paranormal existente se ha conservado.',
+        tone: 'neutral'
+      }, 2200);
+      this.scheduleNextEvent();
+      this.save();
+      return;
+    }
+
     this.fearUnlocked.set(true);
     this.storyStage.set(1);
     this.discoveredEvents.set([FIRST_CONTACT_EVENT.id]);
     this.addFear(FIRST_CONTACT_EVENT.reward);
-    this.darkSeconds.set(0);
-    this.sessionAdvancedStory = false;
     this.scheduleNextEvent();
 
     this.showNotification({

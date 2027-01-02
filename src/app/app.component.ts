@@ -31,6 +31,7 @@ export class AppComponent implements OnDestroy {
   private pullSwitch?: ElementRef<HTMLElement>;
 
   readonly isOn = this.game.lightOn;
+  readonly developerPanelOpen = signal(false);
   readonly ropePath = signal('');
   readonly handleX = signal(0);
   readonly handleY = signal(344);
@@ -177,6 +178,14 @@ export class AppComponent implements OnDestroy {
     end.oldX = end.x - 3;
     end.oldY = end.y - 2;
     this.startPhysics();
+  }
+
+  protected toggleDeveloperPanel(): void {
+    if (!this.game.developerToolsEnabled) return;
+    this.developerPanelOpen.update((open) => !open);
+    if (this.developerPanelOpen()) {
+      this.game.closePanels();
+    }
   }
 
   private resetRope(): void {

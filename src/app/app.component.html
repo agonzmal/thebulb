@@ -271,10 +271,77 @@
     </aside>
   }
 
+  @if (game.developerToolsEnabled) {
+    <button
+      class="developer-toggle"
+      type="button"
+      [class.is-active]="developerPanelOpen()"
+      (click)="toggleDeveloperPanel()"
+      aria-label="Abrir herramientas de desarrollador"
+    >
+      DEV
+    </button>
+
+    @if (developerPanelOpen()) {
+      <aside class="developer-panel" aria-label="Herramientas de desarrollador">
+        <header class="developer-panel__header">
+          <div>
+            <span>SOLO DESARROLLO</span>
+            <strong>Herramientas de prueba</strong>
+          </div>
+          <button type="button" aria-label="Cerrar herramientas" (click)="toggleDeveloperPanel()">×</button>
+        </header>
+
+        <section class="developer-panel__section">
+          <span class="developer-panel__label">Economía</span>
+          <div class="developer-panel__buttons">
+            <button type="button" (click)="game.devAddElectricity(100)">+100 ⚡</button>
+            <button type="button" (click)="game.devAddElectricity(1000)">+1.000 ⚡</button>
+            <button type="button" (click)="game.devMaxElectricUpgrades()">Mejoras MAX</button>
+          </div>
+        </section>
+
+        <section class="developer-panel__section">
+          <span class="developer-panel__label">Descubrimiento</span>
+          <div class="developer-panel__buttons">
+            <button type="button" (click)="game.devPrepareIncident()">Preparar incidente</button>
+            <button type="button" (click)="game.devTriggerIncident()">Reproducir incidente</button>
+            <button type="button" (click)="game.devUnlockFear()">Desbloquear miedo</button>
+            <button type="button" (click)="game.devAddFear(100)">+100 ◉</button>
+          </div>
+        </section>
+
+        <section class="developer-panel__section">
+          <div class="developer-panel__section-title">
+            <span class="developer-panel__label">Eventos</span>
+            <small>Los lanza directamente y apaga la luz.</small>
+          </div>
+          <div class="developer-panel__event-list">
+            @for (event of game.storyDefinitions; track event.id; let index = $index) {
+              <button type="button" (click)="game.devTriggerStoryEvent(index)">
+                <span>{{ index + 1 }}</span>
+                {{ event.title }}
+              </button>
+            }
+          </div>
+        </section>
+
+        <section class="developer-panel__section developer-panel__section--last">
+          <span class="developer-panel__label">Escena</span>
+          <div class="developer-panel__buttons">
+            <button type="button" (click)="game.devForceLight(true)">Encender</button>
+            <button type="button" (click)="game.devForceLight(false)">Apagar</button>
+            <button class="developer-panel__danger" type="button" (click)="game.resetGame()">Reset partida</button>
+          </div>
+        </section>
+      </aside>
+    }
+  }
+
   <div
     class="hint"
     [class.hint--lit]="isOn()"
-    [class.hint--hidden]="game.shopOpen() || game.archiveOpen() || game.incidentActive()"
+    [class.hint--hidden]="game.shopOpen() || game.archiveOpen() || game.incidentActive() || developerPanelOpen()"
   >
     <span class="hint__arrow" aria-hidden="true">↓</span>
     @if (!game.fearUnlocked()) {

@@ -47,6 +47,7 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
   private ambientLight?: THREE.AmbientLight;
   private hemisphereLight?: THREE.HemisphereLight;
   private bulbLight?: THREE.PointLight;
+  private bulbSpotLight?: THREE.SpotLight;
   private eventLight?: THREE.PointLight;
   private bulbGlassMaterial?: THREE.MeshPhysicalMaterial;
   private filamentMaterial?: THREE.MeshStandardMaterial;
@@ -101,14 +102,14 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.22;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#050607');
+    this.scene.background = new THREE.Color('#070806');
 
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 50);
-    this.camera.position.set(0, 2.7, 8.6);
-    this.camera.lookAt(0, 2.55, -1.6);
+    this.camera.position.set(0, 3.05, 8.6);
+    this.camera.lookAt(0, 1.95, -1.9);
 
     this.createLights();
     this.createRoom();
@@ -119,13 +120,13 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
   private createLights(): void {
     if (!this.scene) return;
 
-    this.ambientLight = new THREE.AmbientLight('#c7c1ad', 0.11);
+    this.ambientLight = new THREE.AmbientLight('#d8cfb3', 0.34);
     this.scene.add(this.ambientLight);
 
-    this.hemisphereLight = new THREE.HemisphereLight('#c7c1ad', '#08090a', 0.12);
+    this.hemisphereLight = new THREE.HemisphereLight('#e4d7b1', '#10100d', 0.42);
     this.scene.add(this.hemisphereLight);
 
-    this.bulbLight = new THREE.PointLight('#ffd98a', 34, 12, 2);
+    this.bulbLight = new THREE.PointLight('#ffd98a', 72, 13, 1.72);
     this.bulbLight.position.set(0, 4.25, -0.75);
     this.bulbLight.castShadow = true;
     this.bulbLight.shadow.mapSize.set(1024, 1024);
@@ -133,6 +134,20 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     this.bulbLight.shadow.camera.far = 14;
     this.bulbLight.shadow.bias = -0.001;
     this.scene.add(this.bulbLight);
+
+    // La bombilla no solo debe brillar: necesitamos que el suelo y el fondo
+    // sean legibles. Este foco cálido refuerza el haz descendente sin eliminar
+    // las sombras que hacen que la habitación siga teniendo atmósfera.
+    this.bulbSpotLight = new THREE.SpotLight('#ffd58a', 105, 15, Math.PI * 0.29, 0.72, 1.45);
+    this.bulbSpotLight.position.set(0, 4.3, -0.75);
+    this.bulbSpotLight.target.position.set(0, 0.05, -1.55);
+    this.bulbSpotLight.castShadow = true;
+    this.bulbSpotLight.shadow.mapSize.set(1024, 1024);
+    this.bulbSpotLight.shadow.camera.near = 0.2;
+    this.bulbSpotLight.shadow.camera.far = 16;
+    this.bulbSpotLight.shadow.bias = -0.0007;
+    this.scene.add(this.bulbSpotLight);
+    this.scene.add(this.bulbSpotLight.target);
 
     this.eventLight = new THREE.PointLight('#8e9ba3', 0, 7, 2);
     this.eventLight.position.set(-0.2, 2.45, 2.25);
@@ -145,19 +160,19 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
     const room = new THREE.Group();
 
     const floorMaterial = new THREE.MeshStandardMaterial({
-      color: '#151617',
+      color: '#302e28',
       roughness: 0.92
     });
     const wallMaterial = new THREE.MeshStandardMaterial({
-      color: '#1a1b1c',
+      color: '#292924',
       roughness: 0.96
     });
     const sideWallMaterial = new THREE.MeshStandardMaterial({
-      color: '#171819',
+      color: '#252621',
       roughness: 0.96
     });
     const ceilingMaterial = new THREE.MeshStandardMaterial({
-      color: '#121314',
+      color: '#20211e',
       roughness: 0.94
     });
 
@@ -358,11 +373,15 @@ export class GameSceneComponent implements AfterViewInit, OnDestroy {
   }
 
   private syncLighting(lightOn: boolean, incidentActive: boolean): void {
-    if (!this.ambientLight || !this.hemisphereLight || !this.bulbLight) return;
+    if (!this.ambientLight || !this.hemisphereLight || !this.bulbLight || !this.bulbSpotLight) return;
 
-    this.ambientLight.intensity = lightOn ? 0.11 : 0.018;
-    this.hemisphereLight.intensity = lightOn ? 0.12 : 0.014;
-    this.bulbLight.intensity = lightOn ? (incidentActive ? 18 : 34) : 0;
+    // Encendida: la habitación sigue siendo tenue, pero paredes y suelo deben
+    // poder leerse a simple vista. Apagada: dejamos una cantidad mínima de
+    // luz de adaptación para no convertir el canvas en un rectángulo negro.
+    this.ambientLight.intensity = lightOn ? 0.34 : 0.026;
+    this.hemisphereLight.intensity = lightOn ? 0.42 : 0.022;
+    this.bulbLight.intensity = lightOn ? (incidentActive ? 42 : 72) : 0;
+    this.bulbSpotLight.intensity = lightOn ? (incidentActive ? 54 : 105) : 0;
 
     if (this.bulbGlassMaterial) {
       this.bulbGlassMaterial.color.set(lightOn ? '#fff1b1' : '#73777a');
